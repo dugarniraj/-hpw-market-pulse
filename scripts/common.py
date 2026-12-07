@@ -21,7 +21,7 @@ def http_get(url, retries=3, timeout=40):
     """Return bytes, or None if the file does not exist (holiday / not yet published)."""
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:

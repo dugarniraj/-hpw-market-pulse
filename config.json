@@ -34,5 +34,97 @@
     "dma_long": 200,
     "dma_short": 50,
     "swing_window": 20
-  }
+  },
+  "sectors": [
+    {
+      "id": "bank",
+      "name": "Bank",
+      "nse_name": "Nifty Bank"
+    },
+    {
+      "id": "pvtbank",
+      "name": "Private Bank",
+      "nse_name": "Nifty Private Bank"
+    },
+    {
+      "id": "psubank",
+      "name": "PSU Bank",
+      "nse_name": "Nifty PSU Bank"
+    },
+    {
+      "id": "finserv",
+      "name": "Financial Services",
+      "nse_name": "Nifty Financial Services"
+    },
+    {
+      "id": "it",
+      "name": "IT",
+      "nse_name": "Nifty IT"
+    },
+    {
+      "id": "fmcg",
+      "name": "FMCG",
+      "nse_name": "Nifty FMCG"
+    },
+    {
+      "id": "auto",
+      "name": "Auto",
+      "nse_name": "Nifty Auto"
+    },
+    {
+      "id": "pharma",
+      "name": "Pharma",
+      "nse_name": "Nifty Pharma"
+    },
+    {
+      "id": "health",
+      "name": "Healthcare",
+      "nse_name": "Nifty Healthcare Index"
+    },
+    {
+      "id": "metal",
+      "name": "Metal",
+      "nse_name": "Nifty Metal"
+    },
+    {
+      "id": "energy",
+      "name": "Energy",
+      "nse_name": "Nifty Energy"
+    },
+    {
+      "id": "oilgas",
+      "name": "Oil & Gas",
+      "nse_name": "Nifty Oil & Gas"
+    },
+    {
+      "id": "realty",
+      "name": "Realty",
+      "nse_name": "Nifty Realty"
+    },
+    {
+      "id": "infra",
+      "name": "Infrastructure",
+      "nse_name": "Nifty Infrastructure"
+    },
+    {
+      "id": "consumption",
+      "name": "Consumption",
+      "nse_name": "Nifty India Consumption"
+    },
+    {
+      "id": "durables",
+      "name": "Consumer Durables",
+      "nse_name": "Nifty Consumer Durables"
+    },
+    {
+      "id": "media",
+      "name": "Media",
+      "nse_name": "Nifty Media"
+    },
+    {
+      "id": "commodities",
+      "name": "Commodities",
+      "nse_name": "Nifty Commodities"
+    }
+  ]
 }

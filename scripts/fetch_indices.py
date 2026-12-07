@@ -54,12 +54,19 @@ def fetch_day(d, wanted):
 
 
 def main():
-    wanted = {i["nse_name"].lower(): i["id"] for i in CONFIG["indices"]}
+    wanted = {i["nse_name"].lower(): i["id"] for i in CONFIG["indices"] + CONFIG.get("sectors", [])}
     rows = load()
     have_ids = {k[1] for k in rows}
     start = date.fromisoformat(CONFIG["history_start"])
-    if rows and set(wanted.values()) <= have_ids:
-        start = date.fromisoformat(max(k[0] for k in rows)) + timedelta(days=1)
+    last = date.fromisoformat(max(k[0] for k in rows)) if rows else None
+    missing = set(wanted.values()) - have_ids
+    if rows and not missing:
+        start = last + timedelta(days=1)
+    elif rows:
+        # a new index was added to config.json: backfill only up to the last stored date for it,
+        # then continue incrementally for all
+        print("backfilling new indices:", sorted(missing))
+        start = date.fromisoformat(CONFIG["history_start"])
     end = today_ist()
     days = list(weekdays(start, end))
     print(f"fetching {len(days)} weekdays {start}..{end}", flush=True)

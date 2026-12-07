@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HPW Market Pulse</title>
-<meta name="claude:search" content="A market valuation and breadth dashboard for Indian equity indices: Nifty 50, Nifty 500, Nifty Midcap 150 and Nifty Smallcap 250. Leads with a 0 to 100 valuation meter built from P/E, P/B, bond yield and market cap to GDP. Shows P/E and P/B history against 1, 3, 5 and 10 year ranges, implied earnings growth, the share of stocks above their 200 and 50 day averages, and stocks in uptrends. Looks like a financial newspaper's data page with a deep blue title band and line charts.">
-<meta name="description" content="Valuation, earnings and breadth for Nifty 50, Nifty 500, Midcap 150 and Smallcap 250, updated every trading day.">
+<meta name="claude:search" content="A market dashboard for Indian investors with tabs for indices, sectors, gold and silver, ratio charts and RBI macro data. Leads with a 0 to 100 equity valuation meter built from P/E, P/B, bond yield and market cap to GDP, with its weekly history since 2015. Shows Nifty 50, 500, Midcap 150 and Smallcap 250 valuations, earnings growth and breadth; sector valuations and returns; gold and silver against a money-supply fair value; and relative-strength charts. Looks like a financial newspaper's data page with a deep blue title band and line charts.">
+<meta name="description" content="Valuations, breadth, sectors, gold and silver, ratio charts and RBI macro data for Indian investors, updated every trading day.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
@@ -15,6 +15,13 @@
 <header class="top band">
   <div class="wrap">
     <div class="brand"><span class="logo" aria-hidden="true"></span><span>HPW Market Pulse</span><span class="asof" id="asof">Loading data…</span></div>
+    <nav class="views scroll" id="views" aria-label="Sections">
+      <a href="#nifty50" data-v="indices">Indices</a>
+      <a href="#sectors" data-v="sectors">Sectors</a>
+      <a href="#metals" data-v="metals">Gold &amp; silver</a>
+      <a href="#ratios" data-v="ratios">Ratio charts</a>
+      <a href="#macro" data-v="macro">Macro</a>
+    </nav>
     <nav class="tabs" id="tabs" aria-label="Index"></nav>
     <h1 id="headline">Indian equity valuations, earnings and breadth</h1>
     <p class="dek" id="dek">Every trading day, from NSE's published index and price files.</p>
@@ -22,6 +29,8 @@
 </header>
 
 <main>
+<!-- ============================== INDICES ============================== -->
+<div class="view" data-view="indices">
   <section class="band meterband" id="meter" hidden>
     <div class="wrap">
       <div class="mgrid">
@@ -32,19 +41,23 @@
           <div class="comps" id="comps"></div>
         </div>
         <figure class="card">
-          <figcaption><h3>Meter history</h3><p class="sub">Month-end readings since Nov 2015, 0 = cheapest month, 100 = most expensive</p></figcaption>
-          <div class="fig" id="fig-meter" tabindex="0" aria-label="Valuation meter history chart"></div>
+          <figcaption><h3>Meter trend since Nov 2015</h3><p class="sub">Weekly readings. 0 = cheapest week in the period, 100 = most expensive. Hover or tap for any week.</p></figcaption>
+          <div class="fig" id="fig-meter" tabindex="0" aria-label="Valuation meter weekly history chart"></div>
         </figure>
       </div>
+      <div class="card kp">
+        <h3>The meter at key moments</h3>
+        <p class="sub">Score and the percentile of each input on that date</p>
+        <div class="scroll"><table class="num" id="kp"></table></div>
+      </div>
       <details class="how"><summary>How the meter is built</summary>
-        <p>Four measures are each ranked against their own month-end history since November 2015 and the four percentiles are averaged with equal weight:</p>
+        <p>Four measures are each ranked against their own weekly history since November 2015, and the four percentiles are averaged with equal weight:</p>
         <ul>
-          <li><b>Nifty 50 P/E.</b> Before 31 March 2021 NSE used standalone earnings; those values are scaled by <span id="m-splice"></span> (the jump on the switch day) so the series is continuous.</li>
-          <li><b>Nifty 50 P/B.</b></li>
+          <li><b>Nifty 50 P/E</b> and <b>Nifty 50 P/B</b>, restated to NSE's consolidated-earnings basis for the whole period (see the data notes below).</li>
           <li><b>Bond yield ÷ earnings yield:</b> the 10-year G-sec yield divided by the Nifty earnings yield (1 ÷ P/E). Higher means bonds pay more relative to equities. Yield: monthly average, OECD via FRED<span id="m-ym"></span>.</li>
-          <li><b>Market cap to GDP:</b> total market capitalisation of NSE-listed companies ÷ the latest four quarters of nominal GDP published by that date (IMF via FRED). This ratio has drifted up as more companies list, so it reads expensive more often than it used to.</li>
+          <li><b>Market cap to GDP:</b> total market capitalisation of NSE-listed companies ÷ the latest four quarters of nominal GDP published by that date. This ratio has drifted up as more companies list, so it reads expensive more often than it used to.</li>
         </ul>
-        <p>Zones: below 20 very cheap, 20–40 cheap, 40–60 fair, 60–80 expensive, 80 and above very expensive. Inspired by publicly described equity valuation indices used by Indian fund houses; this is HPW's own calculation, not any fund house's index.</p>
+        <p>Zones: below 20 very cheap, 20–40 cheap, 40–60 fair, 60–80 expensive, 80 and above very expensive. Why from Nov 2015: that is where NSE's free public archive of index valuations and market capitalisation begins. Inspired by valuation indices published by Indian fund houses; this is HPW's own calculation.</p>
       </details>
     </div>
   </section>
@@ -54,7 +67,7 @@
       <div class="kpis" id="kpis"></div>
       <div class="ctrl" role="group" aria-label="Time range">
         <span class="ctrl-l">Range</span>
-        <div class="seg" id="range"></div>
+        <div class="seg range" data-scope="indices"></div>
       </div>
       <div class="grid2">
         <figure class="card">
@@ -68,7 +81,7 @@
       </div>
       <div class="card">
         <h2>Valuation against its own history</h2>
-        <p class="sub">Percentile = share of trading days in the window when the ratio was lower than today.</p>
+        <p class="sub">Percentile = share of trading days in the window when the ratio was lower than today. All values on NSE's consolidated-earnings basis.</p>
         <div class="scroll"><table class="num" id="stats"></table></div>
       </div>
     </div>
@@ -77,12 +90,12 @@
   <section class="band alt">
     <div class="wrap">
       <h2 class="sec">Across the four indices</h2>
-      <p class="sub">Each bar is the 5-year P/E range, all on consolidated earnings. The tick is the 5-year median; the dot is today.</p>
+      <p class="sub">Each bar is the 5-year P/E range. The tick is the 5-year median; the dot is today.</p>
       <div class="ranges" id="ranges"></div>
     </div>
   </section>
 
-  <section class="band" id="earnings">
+  <section class="band">
     <div class="wrap">
       <h2 class="sec" id="eps-head">Earnings</h2>
       <p class="sub">Implied earnings per index unit = index level ÷ P/E. It moves with the trailing 12-month profits of the index constituents.</p>
@@ -100,7 +113,7 @@
     </div>
   </section>
 
-  <section class="band alt" id="breadth">
+  <section class="band alt">
     <div class="wrap">
       <h2 class="sec" id="br-head">Market breadth</h2>
       <p class="sub" id="br-sub"></p>
@@ -125,28 +138,105 @@
       </div>
     </div>
   </section>
+</div>
 
-  <section class="band notes">
-    <div class="wrap cols">
-      <div>
-        <h2 class="sec">How this is calculated</h2>
-        <ul>
-          <li><b>P/E, P/B, dividend yield</b> are NSE's official daily index values. Charts use the last trading day of each week; statistics use every trading day.</li>
-          <li><b>Basis change:</b> from 1 April 2021 NSE calculates index P/E on consolidated earnings instead of standalone. P/E windows and earnings comparisons that span this date are marked <span class="star">*</span> and are not fully like-for-like.</li>
-          <li><b>Moving averages and trends</b> use closing, high and low prices from NSE's daily bhavcopy, adjusted for splits and bonuses. Uptrend: the highest high and lowest low of the last 20 sessions are both above those of the 20 sessions before.</li>
-          <li>Breadth uses today's constituent list for the whole history shown.</li>
-        </ul>
-      </div>
-      <div>
-        <h2 class="sec">Coming next</h2>
-        <ul>
-          <li>Valuation meter for the Nifty 500 and other indices.</li>
-          <li>More indices and breadth measures.</li>
-        </ul>
-        <p class="disc">Data: NSE India and NSE Indices. For education only; not investment advice.</p>
+<!-- ============================== SECTORS ============================== -->
+<div class="view" data-view="sectors" hidden>
+  <section class="band first">
+    <div class="wrap">
+      <div class="card">
+        <h2>Valuation and returns by sector</h2>
+        <p class="sub">P/E percentile is against the sector's own history since 31 Mar 2021 (consolidated earnings). P/B percentile is against 10 years, or 5 where the index is younger. Returns over 1 year are annualised. Click a heading to sort, a row to chart it.</p>
+        <div class="scroll"><table class="num sect" id="sect"></table></div>
       </div>
     </div>
   </section>
+  <section class="band alt">
+    <div class="wrap">
+      <div class="tbl-head">
+        <h2 class="sec" id="sec-head">Sector history</h2>
+        <label class="pick"><span>Sector</span><select id="sec-pick"></select></label>
+      </div>
+      <div class="ctrl" role="group" aria-label="Time range"><span class="ctrl-l">Range</span><div class="seg range" data-scope="sectors"></div></div>
+      <div class="grid3">
+        <figure class="card"><figcaption><h3>Index level</h3><p class="sub" id="sec-px-sub"></p></figcaption><div class="fig" id="fig-sec-px" tabindex="0" aria-label="Sector index level chart"></div></figure>
+        <figure class="card"><figcaption><h3>P/E</h3><p class="sub" id="sec-pe-sub"></p></figcaption><div class="fig" id="fig-sec-pe" tabindex="0" aria-label="Sector P/E chart"></div></figure>
+        <figure class="card"><figcaption><h3>P/B</h3><p class="sub" id="sec-pb-sub"></p></figcaption><div class="fig" id="fig-sec-pb" tabindex="0" aria-label="Sector P/B chart"></div></figure>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============================== GOLD & SILVER ============================== -->
+<div class="view" data-view="metals" hidden>
+  <section class="band first">
+    <div class="wrap">
+      <div class="kpis" id="mt-kpis"></div>
+      <div class="grid2">
+        <figure class="card"><figcaption><h3>Gold vs its money-supply fair value</h3><p class="sub">USD per troy ounce, month-end. The band runs from US M2 only (lower) to US M2 plus half of euro-area M2 (fair value).<span id="gold-end"></span></p></figcaption><div class="fig" id="fig-gold" tabindex="0" aria-label="Gold price and fair value chart"></div></figure>
+        <figure class="card"><figcaption><h3>Silver vs its fair-value band</h3><p class="sub">USD per troy ounce, month-end. Band = gold's lower and upper fair value ÷ 60.</p></figcaption><div class="fig" id="fig-silver" tabindex="0" aria-label="Silver price and fair value chart"></div></figure>
+      </div>
+      <figure class="card"><figcaption><h3 id="gsr-head">Gold-to-silver ratio</h3><p class="sub" id="gsr-sub"></p></figcaption><div class="fig" id="fig-gsr" tabindex="0" aria-label="Gold to silver ratio chart"></div></figure>
+      <details class="how" open><summary>How gold and silver are valued</summary>
+        <p>This follows the framework DSP Mutual Fund publishes in its <b>Netra</b> report ("How to value gold and silver", June 2026). The calculation here is HPW's, refreshed every month as money-supply data arrives.</p>
+        <ul>
+          <li><b>Gold is treated as money.</b> Fair value per ounce = money supply ÷ all the gold ever mined. Above-ground stock: <span id="mt-stock"></span>.</li>
+          <li><b>Lower band</b> uses US M2 only. <b>Fair value</b> adds half of euro-area M2 converted to dollars, as a conservative stand-in for dollars held outside the US (the Eurodollar market).</li>
+          <li><b>Silver</b> has no monetary role, so its band is gold's lower and upper value divided by a gold-to-silver ratio of 60. Silver's gap is measured against the middle of the band.</li>
+          <li>Sources: US M2 from FRED, euro-area M2 from the ECB, EUR/USD from FRED, prices are COMEX front-month futures. Price history from Dec 2014; ratio history from Dec 2014.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+</div>
+
+<!-- ============================== RATIOS ============================== -->
+<div class="view" data-view="ratios" hidden>
+  <section class="band first">
+    <div class="wrap">
+      <div class="ctrl" role="group" aria-label="Time range"><span class="ctrl-l">Range</span><div class="seg range" data-scope="ratios"></div></div>
+      <div class="grid2" id="ratio-grid"></div>
+      <p class="sub">All series in rupees: gold, ACWI and the S&amp;P 500 are converted at the day's USD/INR rate. Each ratio is set to 100 at the start of the range. A rising line means the first asset is outperforming the second. Price indices only; dividends are not included. Weekly, last trading day of each week, from Nov 2015.</p>
+    </div>
+  </section>
+</div>
+
+<!-- ============================== MACRO ============================== -->
+<div class="view" data-view="macro" hidden>
+  <section class="band first">
+    <div class="wrap">
+      <div class="kpis" id="mc-kpis"></div>
+      <div class="grid2">
+        <figure class="card"><figcaption><h3>Repo rate</h3><p class="sub">RBI policy repo rate, % (each change since 2014)</p></figcaption><div class="fig" id="fig-repo" tabindex="0" aria-label="Repo rate history chart"></div></figure>
+        <div class="card"><h3>Government bond yield curve</h3><p class="sub" id="yc-sub"></p><div class="ycurve" id="ycurve"></div></div>
+      </div>
+      <div class="grid2">
+        <figure class="card"><figcaption><h3>10-year G-sec yield</h3><p class="sub">Monthly average, %, OECD via FRED</p></figcaption><div class="fig" id="fig-y10" tabindex="0" aria-label="10-year yield chart"></div></figure>
+        <figure class="card"><figcaption><h3>Rupee per US dollar</h3><p class="sub">Weekly close</p></figcaption><div class="fig" id="fig-inr" tabindex="0" aria-label="USD INR chart"></div></figure>
+      </div>
+      <div class="grid2">
+        <figure class="card"><figcaption><h3>GDP growth</h3><p class="sub">% change on the same quarter a year earlier</p></figcaption><div class="fig" id="fig-gdp" tabindex="0" aria-label="GDP growth chart"></div></figure>
+        <figure class="card"><figcaption><h3>Foreign exchange reserves</h3><p class="sub">USD billion, excluding gold, month-end (IMF via FRED)</p></figcaption><div class="fig" id="fig-res" tabindex="0" aria-label="Forex reserves chart"></div></figure>
+      </div>
+      <div class="card"><h3>Lending and deposit rates</h3><p class="sub" id="lend-sub">As shown on the RBI website</p><div class="scroll"><table class="num" id="lend"></table></div></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============================== NOTES (all views) ============================== -->
+<section class="band notes">
+  <div class="wrap">
+    <h2 class="sec">Data notes: where each series starts and why</h2>
+    <div class="scroll"><table class="cov" id="cov"></table></div>
+    <div class="cols">
+      <ul>
+        <li><b>Consolidated basis:</b> on 31 Mar 2021 NSE switched index P/E (and book value) from standalone to consolidated figures. Earlier Nifty 50 and Nifty 500 values are restated by the jump seen on that day, so the full history is comparable. Sector, Midcap and Smallcap P/Es start on 31 Mar 2021 because their earlier standalone figures were distorted by loss-making subsidiaries; their P/Bs are restated.</li>
+        <li><b>Moving averages and trends</b> use closing, high and low prices from NSE's daily bhavcopy, adjusted for splits, bonuses and demergers. Uptrend: the highest high and lowest low of the last 20 sessions are both above those of the 20 sessions before. Breadth uses today's constituent list for the whole history shown.</li>
+      </ul>
+      <p class="disc">Data: NSE India, NSE Indices, RBI, FRED (OECD, IMF, Federal Reserve), ECB, Yahoo Finance. Gold and silver method after DSP Mutual Fund's Netra report. For education only; not investment advice.</p>
+    </div>
+  </div>
+</section>
 </main>
 <div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
 <script src="app.js"></script>

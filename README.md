@@ -19,6 +19,16 @@ It updates automatically every trading day using GitHub Actions and is hosted fo
 | Valuation meter | 0–100 score: average percentile of Nifty 50 P/E, P/B, bond yield ÷ earnings yield, and market cap to GDP | NSE index file, NSE market activity report (total market cap), FRED (10-year G-sec yield, nominal GDP) |
 | Constituents | Every stock with its distance from 200 DMA, 50 DMA status and trend | Same |
 
+## Tabs
+
+- **Indices** – the valuation meter (with its weekly history since Nov 2015), P/E and P/B history, earnings and breadth for Nifty 50, Nifty 500, Midcap 150 and Smallcap 250.
+- **Sectors** – P/E, P/B, dividend yield and returns of 18 Nifty sector indices, each against its own history.
+- **Gold & silver** – money-supply fair value after DSP Mutual Fund's Netra method, plus the gold-to-silver ratio.
+- **Ratio charts** – Nifty 500 ÷ gold, ACWI ÷ Nifty 500, Nifty 500 ÷ Nifty 50, S&P 500 ÷ Nifty 500, all in rupees.
+- **Macro** – RBI policy rates, yield curve, 10-year yield, rupee, GDP growth and forex reserves.
+
+The data-notes table at the bottom of every page says where each series starts and why.
+
 ## How it works
 
 ```
@@ -27,7 +37,8 @@ NSE public files ──> scripts/fetch_*.py ──> data/*.csv ──> scripts/b
 
 - `scripts/fetch_indices.py` – daily index close, P/E, P/B and dividend yield since 2014, appended incrementally.
 - `scripts/fetch_stocks.py` – constituent lists plus about 460 trading days of high/low/close for every constituent. Data is stored in monthly files, and stocks newly added to an index are backfilled automatically.
-- `scripts/fetch_macro.py` – total market capitalisation (month-end since Nov 2015 plus the latest day), 10-year G-sec yield and quarterly nominal GDP.
+- `scripts/fetch_macro.py` – total market capitalisation (weekly since Nov 2015), 10-year G-sec yield and quarterly nominal GDP.
+- `scripts/fetch_global.py` – gold, silver, MSCI ACWI, S&P 500 and USD/INR daily closes (Yahoo Finance), US and euro-area M2, EUR/USD, forex reserves and real GDP (FRED, ECB), and current policy rates, T-bill and G-sec yields from the RBI website. Repo-rate changes before the RBI scrape began are in `data/repo_history.csv`.
 - `scripts/build_site_data.py` – computes every statistic and writes the JSON the page reads.
 - `.github/workflows/update.yml` – runs all three at 19:10 and 21:40 IST on weekdays, commits the data and deploys the site.
 

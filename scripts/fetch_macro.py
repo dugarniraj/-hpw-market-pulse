@@ -1,7 +1,7 @@
 """Inputs for the valuation meter that are not in the index file.
 
 * data/mcap.csv          total market capitalisation of NSE-listed companies (Rs crore),
-                         month-end since Nov 2015 plus the latest trading day. Source: NSE
+                         weekly (last session of each week) since Nov 2015. Source: NSE
                          daily market activity report (MAddmmyy.csv).
 * data/gsec_yield.csv    India 10-year government bond yield, monthly average (%).
                          Source: OECD via FRED, series INDIRLTLT01STM.
@@ -65,35 +65,26 @@ def last_session(end, floor):
     return None, None
 
 
-def month_end(y, m):
-    nxt = date(y + (m == 12), m % 12 + 1, 1)
-    return nxt - timedelta(days=1)
-
-
 def update_mcap():
+    """One reading per week (last trading session of each Mon-Sun week) since Nov 2015,
+    so the meter shows turning points such as the March 2020 low."""
     rows = {}
     if MCAP.exists():
         with MCAP.open() as f:
             rows = {r["date"]: r["mcap_cr"] for r in csv.DictReader(f)}
-    have_months = {d[:7] for d in rows}
+    week_of = lambda d: (date.fromisoformat(d) if isinstance(d, str) else d).isocalendar()[:2]
+    have = {week_of(d) for d in rows}
     today = today_ist()
-    y, m = START.year, START.month
-    while (y, m) < (today.year, today.month):
-        key = f"{y}-{m:02d}"
-        if key not in have_months:
-            d, v = last_session(month_end(y, m), date(y, m, 1))
+    monday = START - timedelta(days=START.weekday())
+    while monday <= today:
+        sunday = monday + timedelta(days=6)
+        wk = week_of(monday)
+        if wk not in have or sunday >= today:
+            d, v = last_session(min(sunday, today), monday)
             if d:
+                rows = {k: x for k, x in rows.items() if week_of(k) != wk}
                 rows[d.isoformat()] = v
-                print("mcap", d, v)
-        y, m = (y + (m == 12), m % 12 + 1)
-    # current month: keep only the latest trading day
-    cur = f"{today.year}-{today.month:02d}"
-    rows = {d: v for d, v in rows.items() if d[:7] != cur}
-    d, v = last_session(today, today - timedelta(days=10))
-    if d:
-        if d.isoformat()[:7] != cur:   # early in the month: latest session is last month's end
-            rows = {k: x for k, x in rows.items() if k[:7] != d.isoformat()[:7]}
-        rows[d.isoformat()] = v
+        monday += timedelta(days=7)
     with MCAP.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["date", "mcap_cr"])

@@ -38,6 +38,10 @@ jobs:
       - name: Fetch market cap, bond yield and GDP
         run: python scripts/fetch_macro.py
 
+      - name: Fetch gold, silver, global indices and RBI rates
+        continue-on-error: true
+        run: python scripts/fetch_global.py
+
       - name: Build site data
         run: python scripts/build_site_data.py
 

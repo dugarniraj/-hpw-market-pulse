@@ -19,6 +19,7 @@ WINDOWS = {"1y": 1, "3y": 3, "5y": 5, "10y": 10}
 # From 1 Apr 2021 NSE moved index P/E from standalone to consolidated earnings.
 # Comparisons across this date are not like-for-like.
 PE_BASIS_CHANGE = "2021-03-31"  # first trading day on the consolidated basis
+SPLICE = {}  # index id -> {"pe": factor, "pb": factor} applied to standalone-era values
 
 
 def r2(x, n=2):
@@ -34,9 +35,25 @@ def load_indices():
                                    "pe": to_float(r["pe"]), "pb": to_float(r["pb"]),
                                    "dy": to_float(r["dy"])})
     cfg = {i["id"]: i for i in CONFIG["indices"]}
+    cfg.update({i["id"]: {**i, "pe_reliable_from": i.get("pe_reliable_from", PE_BASIS_CHANGE)}
+                for i in CONFIG.get("sectors", [])})
+    SPLICE.clear()
     for idx, v in by.items():
         v.sort(key=lambda r: r["date"])
-        # P/E history that NSE itself flags as distorted (loss-makers in standalone era)
+        # Restate standalone-era P/E and P/B on the consolidated basis NSE uses since 31 Mar 2021,
+        # using the jump in (ratio / index level) between the last standalone and first consolidated day.
+        k = next((i for i, r in enumerate(v) if r["date"] >= PE_BASIS_CHANGE), None)
+        if k:
+            a, b = v[k - 1], v[k]
+            for key in ("pe", "pb"):
+                if a[key] and b[key]:
+                    f = (b[key] / b["close"]) / (a[key] / a["close"])
+                    SPLICE.setdefault(idx, {})[key] = round(f, 3)
+                    for r in v[:k]:
+                        if r[key] is not None:
+                            r[key] = round(r[key] * f, 2)
+        # P/E series where the standalone-era figures cannot be restated with one factor
+        # (loss-making constituents): drop them rather than show misleading history
         start = cfg.get(idx, {}).get("pe_reliable_from")
         if start:
             for r in v:
@@ -47,7 +64,7 @@ def load_indices():
             pts = [r for r in v if r[key] is not None]
             for a, b, c in zip(pts, pts[1:], pts[2:]):
                 x, y, z = a[key], b[key], c[key]
-                if abs(x / z - 1) < 0.1 and min(abs(y / x - 1), abs(y / z - 1)) > 0.25:
+                if None not in (x, y, z) and x and z and abs(x / z - 1) < 0.1 and min(abs(y / x - 1), abs(y / z - 1)) > 0.25:
                     b[key] = None
     return by
 
@@ -83,7 +100,7 @@ def window_stats(rows, key, cur, last_date, years):
     return {"mean": r2(mean(vals)), "median": r2(median(vals)), "min": r2(min(vals)),
             "max": r2(max(vals)), "sd": r2(sd), "z": r2((cur - mean(vals)) / sd if sd else 0),
             "percentile": round(100 * below / len(vals)),
-            "spans_basis_change": key == "pe" and start < PE_BASIS_CHANGE}
+            "spans_basis_change": False}
 
 
 def weekly(rows):
@@ -108,8 +125,7 @@ def build_index(rows):
         prev = value_on_or_before(rows, dates, years_back(r["date"], 1), "eps")
         g = None
         if prev and r["eps"] and prev["eps"]:
-            crosses = prev["date"] < PE_BASIS_CHANGE <= r["date"]
-            g = None if crosses else 100 * (r["eps"] / prev["eps"] - 1)
+            g = 100 * (r["eps"] / prev["eps"] - 1)
         eps_yoy.append(r2(g, 1))
 
     cagr = {}
@@ -117,7 +133,7 @@ def build_index(rows):
         prev = value_on_or_before(rows, dates, years_back(last["date"], n), "eps")
         if prev and last.get("eps") and prev["eps"]:
             cagr[k] = {"value": r2(100 * ((last["eps"] / prev["eps"]) ** (1 / n) - 1), 1),
-                       "spans_basis_change": prev["date"] < PE_BASIS_CHANGE}
+                       "spans_basis_change": False}
         else:
             cagr[k] = None
 
@@ -307,10 +323,7 @@ def build_meter(idx_rows):
         return None
     dates = [r["date"] for r in rows]
 
-    # splice factor: P/E per unit of index level, consolidated vs standalone, at the switch
-    i = bisect_left(dates, PE_BASIS_CHANGE)
-    a, b = rows[i - 1], rows[i]
-    splice = (b["pe"] / b["close"]) / (a["pe"] / a["close"])
+    splice = SPLICE.get(METER_INDEX, {}).get("pe", 1)
 
     def gdp_ttm(d):
         """Sum of the last four quarters published by date d (results ~2 months after quarter end)."""
@@ -332,7 +345,7 @@ def build_meter(idx_rows):
         r = value_on_or_before(rows, dates, d, "pe")
         if not r:
             continue
-        pe = r["pe"] * (splice if r["date"] < PE_BASIS_CHANGE else 1)
+        pe = r["pe"]
         y, ym = yld(d)
         g, _ = gdp_ttm(d)
         if not (y and g and r["pb"]):
@@ -356,14 +369,279 @@ def build_meter(idx_rows):
         n, unit, dp = names[k]
         comps.append({"id": k, "name": n, "unit": unit, "value": r2(last[k], dp), "pct": round(last[k + "_pct"]),
                       "median": r2(median(hist[k]), dp), "min": r2(min(hist[k]), dp), "max": r2(max(hist[k]), dp)})
+    def pick(lo, hi, fn, label):
+        cand = [p for p in pts if lo <= p["date"] <= hi]
+        if not cand:
+            return None
+        p = fn(cand, key=lambda p: p["score"])
+        return {"date": p["date"], "score": int(p["score"] + 0.5), "label": label,
+                **{k: round(p[k + "_pct"]) for k in keys}}
+    key_points = [x for x in (
+        pick("2018-01-01", "2018-12-31", max, "2018 high"),
+        pick("2020-02-01", "2020-06-30", min, "COVID low"),
+        pick("2021-01-01", "2021-12-31", max, "2021 high"),
+        pick("2022-01-01", "2022-12-31", min, "2022 low"),
+        pick("2024-09-01", "2024-10-15", max, "Sep 2024 peak"),
+        pick("2025-01-01", "2025-06-30", min, "Early 2025 low"),
+    ) if x]
+    key_points.append({"date": last["date"], "score": int(last["score"] + 0.5), "label": "Now",
+                       **{k: round(last[k + "_pct"]) for k in keys}})
     return {
-        "date": last["date"], "score": round(last["score"]), "zone": zone,
+        "key_points": key_points,
+        "date": last["date"], "score": int(last["score"] + 0.5), "zone": zone,
         "zones": [[lim if lim <= 100 else 100, z] for lim, z in ZONES],
         "components": comps, "splice": r2(splice, 3), "yield": last["yield"], "yield_month": last["yield_month"],
         "from": pts[0]["date"], "months": len(pts),
         "series": {"date": [p["date"] for p in pts], "score": [r2(p["score"], 1) for p in pts],
-                   **{k: [r2(p[k], 3) for p in pts] for k in keys}},
+                   **{k: [r2(p[k], 3) for p in pts] for k in keys},
+                   **{k + "_pct": [round(p[k + "_pct"]) for p in pts] for k in keys}},
     }
+
+
+# ----------------------------------------------------------------------------- shared helpers
+def series_csv(name, col, scale=1.0):
+    return [(r["date"], float(r[col]) * scale) for r in read_csv(name) if r.get(col) not in (None, "", ".")]
+
+
+def global_prices():
+    by = defaultdict(dict)
+    for r in read_csv("global.csv"):
+        by[r["symbol"]][r["date"]] = float(r["close"])
+    return by
+
+
+def asof(d_sorted, vals, d):
+    """Value on or before date d from parallel sorted lists."""
+    i = bisect_left(d_sorted, d)
+    if i < len(d_sorted) and d_sorted[i] == d:
+        return vals[i]
+    return vals[i - 1] if i else None
+
+
+def returns(rows, last):
+    out = {}
+    dates = [r["date"] for r in rows]
+    for k, months in (("1m", 1), ("3m", 3), ("6m", 6), ("1y", 12), ("3y", 36), ("5y", 60)):
+        d = date.fromisoformat(last["date"])
+        y, m = d.year, d.month - months
+        while m <= 0:
+            y, m = y - 1, m + 12
+        target = date(y, m, min(d.day, 28)).isoformat()
+        prev = value_on_or_before(rows, dates, target, "close")
+        if not prev or prev["date"] < rows[0]["date"]:
+            out[k] = None
+            continue
+        yrs = months / 12
+        g = last["close"] / prev["close"]
+        out[k] = r2(100 * (g ** (1 / yrs) - 1 if yrs > 1 else g - 1), 1)
+    return out
+
+
+# ----------------------------------------------------------------------------- sectors
+def build_sectors(idx_rows):
+    out = []
+    for sec in CONFIG.get("sectors", []):
+        rows = idx_rows.get(sec["id"])
+        if not rows:
+            continue
+        last = rows[-1]
+        pe_rows = [r for r in rows if r["pe"] is not None]
+        pe_all = [r["pe"] for r in pe_rows]
+        stats_pe = None
+        if pe_all and last["pe"]:
+            stats_pe = {"median": r2(median(pe_all)), "min": r2(min(pe_all)), "max": r2(max(pe_all)),
+                        "percentile": round(pct_rank(pe_all, last["pe"])), "from": pe_rows[0]["date"]}
+        pb = {k: window_stats(rows, "pb", last["pb"], last["date"], n) for k, n in (("5y", 5), ("10y", 10))}
+        wk = weekly(rows)
+        out.append({
+            "id": sec["id"], "name": sec["name"], "from": rows[0]["date"],
+            "latest": {"date": last["date"], "close": last["close"], "pe": last["pe"], "pb": last["pb"], "dy": last["dy"]},
+            "pe_stats": stats_pe, "pb_stats": pb, "returns": returns(rows, last),
+            "weekly": {"date": [r["date"] for r in wk], "close": [r2(r["close"]) for r in wk],
+                       "pe": [r["pe"] for r in wk], "pb": [r["pb"] for r in wk]},
+        })
+    return out
+
+
+# ----------------------------------------------------------------------------- gold & silver
+GOLD_STOCK_T = 220765          # above-ground gold stock, tonnes, as used in DSP Netra (June 2026 edition)
+GOLD_STOCK_DATE = "2026-06-01"
+GOLD_ADDED_T_PER_YEAR = 3000   # approximate net additions from mining (World Gold Council estimates)
+OZ_PER_TONNE = 32150.7466
+GSR_ASSUMED = 60
+EURO_SHARE = 0.5
+
+
+def build_metals():
+    g = global_prices()
+    gold, silver = g.get("gold", {}), g.get("silver", {})
+    us_m2 = dict(series_csv("us_m2.csv", "m2_usd_bn"))
+    eu_m2 = dict(series_csv("euro_m2.csv", "m2_eur_mn"))
+    eurusd = series_csv("eurusd.csv", "usd_per_eur")
+    if not gold or not silver or not us_m2:
+        return None
+    ed, ev = [d for d, _ in eurusd], [v for _, v in eurusd]
+    months = sorted(m for m in us_m2 if m >= "2015-01-01")
+
+    def stock_oz(d):
+        yrs = (date.fromisoformat(d) - date.fromisoformat(GOLD_STOCK_DATE)).days / 365.25
+        return (GOLD_STOCK_T + GOLD_ADDED_T_PER_YEAR * yrs) * OZ_PER_TONNE
+
+    def fair(m):
+        oz = stock_oz(m)
+        fx = asof(ed, ev, m[:8] + "28")
+        us = us_m2[m] * 1e9 / oz
+        eu = (eu_m2.get(m, 0) / 1e3 * (fx or 0) * EURO_SHARE) * 1e9 / oz if m in eu_m2 and fx else None
+        return us, (us + eu) if eu is not None else None
+
+    gd, gv = sorted(gold), None
+    sd = sorted(silver)
+    gvals, svals = [gold[d] for d in gd], [silver[d] for d in sd]
+    series = {"date": [], "gold": [], "fair_us": [], "fair": [], "silver": [], "s_low": [], "s_high": []}
+    for m in months:
+        us, full = fair(m)
+        if full is None:
+            continue
+        end = m[:8] + "28"
+        series["date"].append(m)
+        series["gold"].append(r2(asof(gd, gvals, end), 1))
+        series["silver"].append(r2(asof(sd, svals, end), 2))
+        series["fair_us"].append(r2(us, 0))
+        series["fair"].append(r2(full, 0))
+        series["s_low"].append(r2(us / GSR_ASSUMED, 2))
+        series["s_high"].append(r2(full / GSR_ASSUMED, 2))
+    last_m = series["date"][-1]
+    us, full = series["fair_us"][-1], series["fair"][-1]
+    gp, sp = gvals[-1], svals[-1]
+    # gold/silver ratio: weekly
+    gsr = {}
+    for d in gd:
+        if d in silver and silver[d]:
+            y, w, _ = date.fromisoformat(d).isocalendar()
+            gsr[(y, w)] = (d, gold[d] / silver[d])
+    gsr_s = [gsr[k] for k in sorted(gsr)]
+    gsr_vals = [v for _, v in gsr_s]
+    return {
+        "date": gd[-1], "m2_month": last_m,
+        "gold": {"price": r2(gp, 1), "fair_us": us, "fair": full, "premium": r2(100 * (gp / full - 1), 1),
+                 "stock_t": round(GOLD_STOCK_T + GOLD_ADDED_T_PER_YEAR * (date.fromisoformat(last_m) - date.fromisoformat(GOLD_STOCK_DATE)).days / 365.25)},
+        "silver": {"price": r2(sp, 2), "low": r2(us / GSR_ASSUMED, 2), "high": r2(full / GSR_ASSUMED, 2),
+                   "mid": r2((us + full) / 2 / GSR_ASSUMED, 2),
+                   "premium": r2(100 * (sp / ((us + full) / 2 / GSR_ASSUMED) - 1), 1)},
+        "gsr": {"now": r2(gp / sp, 1), "median": r2(median(gsr_vals), 1), "min": r2(min(gsr_vals), 1),
+                "max": r2(max(gsr_vals), 1), "percentile": round(pct_rank(gsr_vals, gp / sp)), "from": gsr_s[0][0],
+                "date": [d for d, _ in gsr_s], "value": [r2(v, 2) for _, v in gsr_s]},
+        "params": {"stock_t": GOLD_STOCK_T, "stock_date": GOLD_STOCK_DATE, "added_t": GOLD_ADDED_T_PER_YEAR,
+                   "gsr": GSR_ASSUMED, "euro_share": EURO_SHARE},
+        "series": series,
+    }
+
+
+# ----------------------------------------------------------------------------- ratio charts
+def build_ratios(idx_rows):
+    g = global_prices()
+    n500 = {r["date"]: r["close"] for r in idx_rows.get("nifty500", [])}
+    n50 = {r["date"]: r["close"] for r in idx_rows.get("nifty50", [])}
+    fx = g.get("usdinr", {})
+    fxd, fxv = sorted(fx), [fx[d] for d in sorted(fx)]
+    def last_on(sym, d):
+        s = g.get(sym, {})
+        ks = sorted(s)
+        return asof(ks, [s[k] for k in ks], d)
+    cache = {sym: (sorted(g.get(sym, {})), [g[sym][k] for k in sorted(g.get(sym, {}))]) for sym in ("gold", "acwi", "spx")}
+    wk = {}
+    for d in sorted(n500):
+        y, w, _ = date.fromisoformat(d).isocalendar()
+        wk[(y, w)] = d
+    out = {"date": [], "n500_gold": [], "acwi_n500": [], "n500_n50": [], "spx_n500": []}
+    for k in sorted(wk):
+        d = wk[k]
+        usd = asof(fxd, fxv, d)
+        gold = asof(*cache["gold"], d)
+        acwi = asof(*cache["acwi"], d)
+        spx = asof(*cache["spx"], d)
+        if not (usd and gold and acwi and spx and d in n50):
+            continue
+        out["date"].append(d)
+        out["n500_gold"].append(n500[d] / (gold * usd))
+        out["acwi_n500"].append(acwi * usd / n500[d])
+        out["n500_n50"].append(n500[d] / n50[d])
+        out["spx_n500"].append(spx * usd / n500[d])
+    for k in list(out):
+        if k != "date" and out[k]:
+            base = out[k][0]
+            out[k] = [r2(100 * v / base, 2) for v in out[k]]
+    return out
+
+
+# ----------------------------------------------------------------------------- macro
+def yoy(series, lag):
+    out = []
+    for i in range(lag, len(series)):
+        d, v = series[i]
+        out.append((d, r2(100 * (v / series[i - lag][1] - 1), 1)))
+    return out
+
+
+def build_macro():
+    latest = json.loads((DATA / "rbi_latest.json").read_text()) if (DATA / "rbi_latest.json").exists() else None
+    repo = [(r["date"], float(r["repo"])) for r in read_csv("repo_history.csv")]
+    for r in read_csv("rbi_rates.csv"):   # live readings from the RBI site extend the seeded history
+        if r.get("repo") and (not repo or float(r["repo"]) != repo[-1][1]):
+            repo.append((r["date"], float(r["repo"])))
+    g = global_prices()
+    fx = g.get("usdinr", {})
+    fxw = {}
+    for d in sorted(fx):
+        y, w, _ = date.fromisoformat(d).isocalendar()
+        fxw[(y, w)] = (d, fx[d])
+    gdp_real = series_csv("real_gdp_quarterly.csv", "gdp_mn")
+    gdp_nom = series_csv("gdp_quarterly.csv", "gdp_mn")
+    res = [(d, v / 1e3) for d, v in series_csv("fx_reserves.csv", "usd_mn") if d >= "2010-01-01"]
+    y10 = [(d, v) for d, v in series_csv("gsec_yield.csv", "yield")]
+    return {
+        "latest": latest,
+        "repo": {"date": [d for d, _ in repo], "value": [v for _, v in repo]},
+        "gsec10": {"date": [d for d, _ in y10], "value": [r2(v, 2) for _, v in y10]},
+        "usdinr": {"date": [fxw[k][0] for k in sorted(fxw)], "value": [r2(fxw[k][1], 2) for k in sorted(fxw)]},
+        "gdp_real_yoy": dict(zip(("date", "value"), map(list, zip(*[(d, v) for d, v in yoy(gdp_real, 4) if d >= "2012"])))),
+        "gdp_nom_yoy": dict(zip(("date", "value"), map(list, zip(*[(d, v) for d, v in yoy(gdp_nom, 4) if d >= "2012"])))),
+        "reserves": {"date": [d for d, _ in res], "value": [r2(v, 1) for _, v in res]},
+    }
+
+
+# ----------------------------------------------------------------------------- data coverage
+def coverage(idx_rows):
+    def first(name, col="date"):
+        rs = read_csv(name)
+        return rs[0][col] if rs else None
+    def last(name, col="date"):
+        rs = read_csv(name)
+        return rs[-1][col] if rs else None
+    g = global_prices()
+    stock_dates = sorted({p.stem for p in (DATA / "stocks").glob("*.csv")})
+    return [
+        {"what": "Index level, P/E, P/B, dividend yield", "from": min(r[0]["date"] for r in idx_rows.values()),
+         "why": "Earliest daily index file NSE publishes in its public archive (9 Nov 2015). Midcap 150 and Smallcap 250 start Apr 2016, some sector indices Jan or Jul 2016."},
+        {"what": "P/E of Nifty Midcap 150, Smallcap 250 and sector indices", "from": PE_BASIS_CHANGE,
+         "why": "Before 31 Mar 2021 NSE used standalone earnings; loss-making subsidiaries made those P/Es swing wildly (into the thousands for Smallcap 250), so they cannot be restated with one factor."},
+        {"what": "Nifty 50 and Nifty 500 P/E and P/B before 31 Mar 2021", "from": min(r[0]["date"] for r in idx_rows.values()),
+         "why": "Restated to the consolidated basis by multiplying by the jump on the switch day (P/E × %s for Nifty 50, P/B × %s)." % (SPLICE.get("nifty50", {}).get("pe"), SPLICE.get("nifty50", {}).get("pb"))},
+        {"what": "Stock prices for breadth", "from": (stock_dates[0] + "-01") if stock_dates else None,
+         "why": "A rolling ~460 trading days is kept: enough for a 200-day average plus a year of breadth history."},
+        {"what": "Breadth history", "from": None,
+         "why": "Starts once 200 trading days of prices exist, so about one year of history is shown."},
+        {"what": "Total market capitalisation", "from": first("mcap.csv"), "why": "NSE market activity report, weekly; archive starts Nov 2015."},
+        {"what": "10-year G-sec yield", "from": first("gsec_yield.csv"), "to": last("gsec_yield.csv"),
+         "why": "OECD monthly average via FRED; published about a month after month-end."},
+        {"what": "Nominal and real GDP", "from": first("gdp_quarterly.csv"), "to": last("gdp_quarterly.csv"),
+         "why": "IMF quarterly series via FRED; a quarter counts once about two months after it ends."},
+        {"what": "US M2 / Euro-area M2", "from": first("us_m2.csv"), "to": last("us_m2.csv"), "why": "FRED (M2SL) and ECB; monthly."},
+        {"what": "Gold, silver, ACWI, S&P 500, USD/INR prices", "from": min((min(v) for v in g.values() if v), default=None),
+         "why": "Yahoo Finance daily closes. Gold and silver are COMEX front-month futures; ACWI is the iShares MSCI ACWI ETF."},
+        {"what": "Repo rate history", "from": first("repo_history.csv"),
+         "why": "Entered from RBI monetary policy statements; the current value is read every day from the RBI website."},
+    ]
 
 
 # ----------------------------------------------------------------------------- main
@@ -384,7 +662,12 @@ def main():
         market["indices"].append(entry)
     market["meter"] = build_meter(idx_rows)
     market["as_of"] = max(i["latest"]["date"] for i in market["indices"])
+    market["splice"] = SPLICE
+    market["coverage"] = coverage(idx_rows)
     (SITE_DATA / "market.json").write_text(json.dumps(market, separators=(",", ":")))
+    for name, fn in (("sectors", lambda: build_sectors(idx_rows)), ("metals", build_metals),
+                     ("ratios", lambda: build_ratios(idx_rows)), ("macro", build_macro)):
+        (SITE_DATA / f"{name}.json").write_text(json.dumps(fn(), separators=(",", ":")))
     (SITE_DATA / "stocks.json").write_text(json.dumps(tables, separators=(",", ":")))
     print("wrote market.json as of", market["as_of"])
 
