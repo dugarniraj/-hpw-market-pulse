@@ -18,7 +18,7 @@ from common import CONFIG, DATA, SITE_DATA, to_float
 WINDOWS = {"1y": 1, "3y": 3, "5y": 5, "10y": 10}
 # From 1 Apr 2021 NSE moved index P/E from standalone to consolidated earnings.
 # Comparisons across this date are not like-for-like.
-PE_BASIS_CHANGE = "2021-04-01"
+PE_BASIS_CHANGE = "2021-03-31"  # first trading day on the consolidated basis
 
 
 def r2(x, n=2):
@@ -275,6 +275,97 @@ def build_breadth(consts, cfg):
     return out, tables
 
 
+# ----------------------------------------------------------------------------- valuation meter
+METER_INDEX = "nifty50"
+ZONES = [(20, "Very cheap"), (40, "Cheap"), (60, "Fair"), (80, "Expensive"), (101, "Very expensive")]
+
+
+def read_csv(name):
+    p = DATA / name
+    if not p.exists():
+        return []
+    with p.open() as f:
+        return list(csv.DictReader(f))
+
+
+def pct_rank(values, v):
+    below = sum(1 for x in values if x < v)
+    equal = sum(1 for x in values if x == v)
+    return 100 * (below + 0.5 * equal) / len(values)
+
+
+def build_meter(idx_rows):
+    """Equal-weighted average of four percentiles (each vs its own monthly history since Nov 2015):
+    Nifty 50 P/E (spliced across the 2021 basis change), Nifty 50 P/B,
+    bond-equity earnings yield ratio (10y G-sec yield / Nifty earnings yield), market cap to GDP.
+    0 = cheapest month in the sample, 100 = most expensive."""
+    rows = idx_rows.get(METER_INDEX) or []
+    mcap = [(r["date"], float(r["mcap_cr"])) for r in read_csv("mcap.csv")]
+    ylds = {r["date"][:7]: float(r["yield"]) for r in read_csv("gsec_yield.csv")}
+    gdp = [(r["date"], float(r["gdp_mn"])) for r in read_csv("gdp_quarterly.csv")]
+    if not rows or not mcap or not ylds or len(gdp) < 4:
+        return None
+    dates = [r["date"] for r in rows]
+
+    # splice factor: P/E per unit of index level, consolidated vs standalone, at the switch
+    i = bisect_left(dates, PE_BASIS_CHANGE)
+    a, b = rows[i - 1], rows[i]
+    splice = (b["pe"] / b["close"]) / (a["pe"] / a["close"])
+
+    def gdp_ttm(d):
+        """Sum of the last four quarters published by date d (results ~2 months after quarter end)."""
+        dd = date.fromisoformat(d)
+        avail = []
+        for q, v in gdp:
+            qs = date.fromisoformat(q)
+            q_end = date(qs.year + (qs.month + 2 > 12), (qs.month + 2 - 1) % 12 + 1, 28)
+            if q_end + timedelta(days=62) <= dd:
+                avail.append(v)
+        return sum(avail[-4:]) if len(avail) >= 4 else None, len(avail)
+
+    def yld(d):
+        k = sorted(m for m in ylds if m <= d[:7])
+        return (ylds[k[-1]], k[-1]) if k else (None, None)
+
+    pts = []
+    for d, mc in mcap:
+        r = value_on_or_before(rows, dates, d, "pe")
+        if not r:
+            continue
+        pe = r["pe"] * (splice if r["date"] < PE_BASIS_CHANGE else 1)
+        y, ym = yld(d)
+        g, _ = gdp_ttm(d)
+        if not (y and g and r["pb"]):
+            continue
+        pts.append({"date": d, "pe": pe, "pb": r["pb"], "beer": y / (100 / pe), "yield": y, "yield_month": ym,
+                    "mcap_gdp": 100 * (mc * 1e7) / (g * 1e6)})
+    if len(pts) < 24:
+        return None
+    keys = ["pe", "pb", "beer", "mcap_gdp"]
+    hist = {k: [p[k] for p in pts] for k in keys}
+    for p in pts:
+        for k in keys:
+            p[k + "_pct"] = pct_rank(hist[k], p[k])
+        p["score"] = sum(p[k + "_pct"] for k in keys) / 4
+    last = pts[-1]
+    zone = next(z for lim, z in ZONES if last["score"] < lim)
+    names = {"pe": ("Nifty 50 P/E", "×", 1), "pb": ("Nifty 50 P/B", "×", 2),
+             "beer": ("Bond yield ÷ earnings yield", "×", 2), "mcap_gdp": ("Market cap to GDP", "%", 0)}
+    comps = []
+    for k in keys:
+        n, unit, dp = names[k]
+        comps.append({"id": k, "name": n, "unit": unit, "value": r2(last[k], dp), "pct": round(last[k + "_pct"]),
+                      "median": r2(median(hist[k]), dp), "min": r2(min(hist[k]), dp), "max": r2(max(hist[k]), dp)})
+    return {
+        "date": last["date"], "score": round(last["score"]), "zone": zone,
+        "zones": [[lim if lim <= 100 else 100, z] for lim, z in ZONES],
+        "components": comps, "splice": r2(splice, 3), "yield": last["yield"], "yield_month": last["yield_month"],
+        "from": pts[0]["date"], "months": len(pts),
+        "series": {"date": [p["date"] for p in pts], "score": [r2(p["score"], 1) for p in pts],
+                   **{k: [r2(p[k], 3) for p in pts] for k in keys}},
+    }
+
+
 # ----------------------------------------------------------------------------- main
 def main():
     SITE_DATA.mkdir(parents=True, exist_ok=True)
@@ -291,6 +382,7 @@ def main():
                  **build_index(rows)}
         entry["breadth"] = breadth.get(idx["id"])
         market["indices"].append(entry)
+    market["meter"] = build_meter(idx_rows)
     market["as_of"] = max(i["latest"]["date"] for i in market["indices"])
     (SITE_DATA / "market.json").write_text(json.dumps(market, separators=(",", ":")))
     (SITE_DATA / "stocks.json").write_text(json.dumps(tables, separators=(",", ":")))

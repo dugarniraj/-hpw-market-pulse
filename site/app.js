@@ -83,6 +83,7 @@ function draw(el) {
   if (cfg.zero && lo < 0) g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--axis)"/>`;
   // band
   if (cfg.band) g += `<rect x="${m.l}" width="${W-m.l-m.r}" y="${Y(cfg.band.hi)}" height="${Math.max(0, Y(cfg.band.lo)-Y(cfg.band.hi))}" fill="var(--wash)"/>`;
+  (cfg.zones || []).forEach(z => { g += `<rect x="${m.l}" width="${W-m.l-m.r}" y="${Y(z.hi)}" height="${Math.max(0, Y(z.lo)-Y(z.hi))}" fill="${z.fill}" fill-opacity=".13"/>`; });
   (cfg.refs || []).forEach(r => { g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(r.y)}" y2="${Y(r.y)}" stroke="var(--muted)" stroke-opacity=".7"/><text class="ref" x="${m.l+6}" y="${Y(r.y)-6}">${esc(r.label)}</text>`; });
   (cfg.events || []).forEach(ev => { const t = pd(ev.x).getTime(); if (t < t0 || t > t1) return; const x = X(t);
     g += `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H-m.b}" stroke="var(--axis)"/><text x="${x+5}" y="${m.t+12}">${esc(W < 520 ? ev.short : ev.label)}</text>`; });
@@ -279,13 +280,33 @@ function renderStocks() {
   $("#stock-count").textContent = `${rows.length} of ${all.length} stocks shown. Close is adjusted for splits and bonuses.`;
 }
 
+const ZFILL = ["#2370cd","#84b9f3","#9aa3b5","#f39a9a","#dc3c3d"];
+function renderMeter() {
+  const M = state.data.meter; if (!M) return;
+  $("#meter").hidden = false;
+  $("#m-head").textContent = `Indian equities score ${M.score} out of 100: ${M.zone.toLowerCase()}`;
+  $("#m-sub").textContent = `Valuation meter on ${fd(M.date)}. It averages where four measures stand against their history since ${MON[pd(M.from).getMonth()]} ${pd(M.from).getFullYear()}.`;
+  const lows = [0, ...M.zones.slice(0, -1).map(z => z[0])];
+  $("#gauge").innerHTML = `<div class="gnum"><b>${M.score}</b><span>${esc(M.zone)}</span><small>0 cheapest · 100 most expensive</small></div>
+    <div class="gbar" role="img" aria-label="Meter ${M.score} of 100, ${esc(M.zone)}">${M.zones.map((z, i) => `<i class="z${i+1}" style="flex:${z[0]-lows[i]}"></i>`).join("")}<span class="pin" style="left:${M.score}%"></span></div>
+    <div class="glab">${M.zones.map((z, i) => `<span style="flex:${z[0]-lows[i]}">${esc(z[1])}</span>`).join("")}</div>`;
+  const fmtC = c => c.unit === "%" ? `${f(c.value, 0)}%` : `${f(c.value, c.id === "pe" ? 1 : 2)}${c.unit}`;
+  $("#comps").innerHTML = M.components.map(c => `<div class="crow"><div class="nm">${esc(c.name)}<small>Median ${esc(fmtC({...c, value: c.median}))} · range ${esc(fmtC({...c, value: c.min}))}–${esc(fmtC({...c, value: c.max}))}</small></div>
+    <div class="vl">${esc(fmtC(c))}</div><div class="pc">${ord(c.pct)} pct</div><div class="pbar" role="img" aria-label="${c.pct}th percentile"><i style="width:${c.pct}%"></i></div></div>`).join("");
+  $("#m-splice").textContent = f(M.splice, 2);
+  $("#m-ym").textContent = `, latest available month ${MON[+M.yield_month.slice(5)-1]} ${M.yield_month.slice(0,4)} (${f(M.yield,2)}%)`;
+  chart($("#fig-meter"), {x: M.series.date, yMin: 0, yMax: 100, fmt: v => f(v, 0),
+    zones: M.zones.map((z, i) => ({lo: lows[i], hi: z[0], fill: ZFILL[i]})),
+    series: [{name: "Meter", v: M.series.score, color: "var(--ink)"}]});
+}
+
 function render() {
   const ix = cur(); if (!ix) return;
   renderHeader(ix); renderKpis(ix);
   $("#range").innerHTML = RANGES.map(([id, l]) => `<button type="button" data-r="${id}" aria-pressed="${state.range === id}">${l}</button>`).join("");
   valChart(ix, "pe", $("#fig-pe"), "#pe-sub", "#pe-title");
   valChart(ix, "pb", $("#fig-pb"), "#pb-sub", "#pb-title");
-  renderStats(ix); renderRanges(); renderEarnings(ix); renderBreadth(ix); renderStocks();
+  renderMeter(); renderStats(ix); renderRanges(); renderEarnings(ix); renderBreadth(ix); renderStocks();
 }
 
 function route() {

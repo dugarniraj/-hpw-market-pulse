@@ -118,3 +118,29 @@ th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:p
 @media(max-width:760px){.grid2,.cols{grid-template-columns:minmax(0,1fr)}.fig{height:260px}.rrow{grid-template-columns:minmax(0,1fr) 6.5em}.rrow .track{grid-column:1/-1;grid-row:2}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}.asof{margin-left:0;width:100%}}
 @media(prefers-reduced-motion:no-preference){.track .now,.meter i{transition:left .4s ease}}
+.meterband{background:var(--panel);border-bottom:1px solid var(--rule)}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.gauge{margin:18px 0 8px}
+.gnum{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.gnum b{font:700 clamp(48px,7vw,72px)/1 "Red Hat Display",system-ui,sans-serif;letter-spacing:-.03em}
+.gnum span{font:700 22px "Red Hat Display",system-ui,sans-serif}
+.gnum small{color:var(--muted);font-size:14px}
+.gbar{position:relative;display:flex;gap:2px;height:14px}
+.gbar i{flex:1;border-radius:2px}
+.gbar i:first-child{border-radius:7px 2px 2px 7px}.gbar i:last-child{border-radius:2px 7px 7px 2px}
+.gbar .pin{position:absolute;top:-7px;width:4px;height:28px;border-radius:2px;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 2px var(--panel)}
+.glab{display:flex;font-size:13px;color:var(--muted);margin-top:6px}
+.glab span{flex:1;text-align:center}
+.z1{background:#2370cd}.z2{background:#84b9f3}.z3{background:light-dark(#d9dde6,#3a4256)}.z4{background:#f39a9a}.z5{background:#dc3c3d}
+.comps{display:grid;gap:2px;margin-top:18px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 5.5em 4.5em;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.crow .nm small{display:block;color:var(--muted);font-size:13px}
+.crow .vl{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.crow .pc{text-align:right;color:var(--muted);font-size:14px;white-space:nowrap}
+.crow .pbar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--rule);position:relative}
+.crow .pbar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--s1)}
+.how{margin-top:18px;color:var(--ink);max-width:900px}
+.how summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.how li,.how p{max-width:75ch;font-size:15px}
+@media(max-width:860px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:861px){#fig-meter{height:470px}}

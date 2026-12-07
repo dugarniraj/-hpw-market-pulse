@@ -35,6 +35,9 @@ jobs:
       - name: Fetch stock prices
         run: python scripts/fetch_stocks.py
 
+      - name: Fetch market cap, bond yield and GDP
+        run: python scripts/fetch_macro.py
+
       - name: Build site data
         run: python scripts/build_site_data.py
 

@@ -16,6 +16,7 @@ It updates automatically every trading day using GitHub Actions and is hosted fo
 | Valuation | P/E, P/B, dividend yield: now vs 1, 3, 5 and 10-year median, average, range and percentile | NSE daily index file (`ind_close_all_DDMMYYYY.csv`) |
 | Earnings | Implied EPS (index ÷ P/E), year-on-year growth, 1/3/5/10-year CAGR vs price CAGR | Derived from the same file |
 | Breadth | % of stocks above 200 DMA and 50 DMA; % in uptrend (higher high + higher low) and downtrend | NSE daily CM bhavcopy, split/bonus adjusted |
+| Valuation meter | 0–100 score: average percentile of Nifty 50 P/E, P/B, bond yield ÷ earnings yield, and market cap to GDP | NSE index file, NSE market activity report (total market cap), FRED (10-year G-sec yield, nominal GDP) |
 | Constituents | Every stock with its distance from 200 DMA, 50 DMA status and trend | Same |
 
 ## How it works
@@ -26,6 +27,7 @@ NSE public files ──> scripts/fetch_*.py ──> data/*.csv ──> scripts/b
 
 - `scripts/fetch_indices.py` – daily index close, P/E, P/B and dividend yield since 2014, appended incrementally.
 - `scripts/fetch_stocks.py` – constituent lists plus about 460 trading days of high/low/close for every constituent. Data is stored in monthly files, and stocks newly added to an index are backfilled automatically.
+- `scripts/fetch_macro.py` – total market capitalisation (month-end since Nov 2015 plus the latest day), 10-year G-sec yield and quarterly nominal GDP.
 - `scripts/build_site_data.py` – computes every statistic and writes the JSON the page reads.
 - `.github/workflows/update.yml` – runs all three at 19:10 and 21:40 IST on weekdays, commits the data and deploys the site.
 
