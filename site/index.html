@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HPW Market Pulse</title>
+<meta name="claude:search" content="A market valuation and breadth dashboard for Indian equity indices: Nifty 50, Nifty 500, Nifty Midcap 150 and Nifty Smallcap 250. Shows P/E and P/B history against 1, 3, 5 and 10 year ranges, implied earnings growth, the share of stocks above their 200 and 50 day averages, and stocks in uptrends. Looks like a financial newspaper's data page with a deep blue title band and line charts.">
+<meta name="description" content="Valuation, earnings and breadth for Nifty 50, Nifty 500, Midcap 150 and Smallcap 250, updated every trading day.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><span>HPW Market Pulse</span><span class="asof" id="asof">Loading data…</span></div>
+    <nav class="tabs" id="tabs" aria-label="Index"></nav>
+    <h1 id="headline">Indian equity valuations, earnings and breadth</h1>
+    <p class="dek" id="dek">Every trading day, from NSE's published index and price files.</p>
+  </div>
+</header>
+
+<main>
+  <section class="band first">
+    <div class="wrap">
+      <div class="kpis" id="kpis"></div>
+      <div class="ctrl" role="group" aria-label="Time range">
+        <span class="ctrl-l">Range</span>
+        <div class="seg" id="range"></div>
+      </div>
+      <div class="grid2">
+        <figure class="card">
+          <figcaption><h2 id="pe-title">P/E ratio</h2><p class="sub" id="pe-sub"></p></figcaption>
+          <div class="fig" id="fig-pe" tabindex="0" aria-label="P/E ratio chart"></div>
+        </figure>
+        <figure class="card">
+          <figcaption><h2 id="pb-title">P/B ratio</h2><p class="sub" id="pb-sub"></p></figcaption>
+          <div class="fig" id="fig-pb" tabindex="0" aria-label="P/B ratio chart"></div>
+        </figure>
+      </div>
+      <div class="card">
+        <h2>Valuation against its own history</h2>
+        <p class="sub">Percentile = share of trading days in the window when the ratio was lower than today.</p>
+        <div class="scroll"><table class="num" id="stats"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap">
+      <h2 class="sec">Across the four indices</h2>
+      <p class="sub">Each bar is the 5-year P/E range, all on consolidated earnings. The tick is the 5-year median; the dot is today.</p>
+      <div class="ranges" id="ranges"></div>
+    </div>
+  </section>
+
+  <section class="band" id="earnings">
+    <div class="wrap">
+      <h2 class="sec" id="eps-head">Earnings</h2>
+      <p class="sub">Implied earnings per index unit = index level ÷ P/E. It moves with the trailing 12-month profits of the index constituents.</p>
+      <div class="grid2">
+        <figure class="card">
+          <figcaption><h3>Earnings growth, year on year</h3><p class="sub">% change in implied EPS against the same week a year earlier</p></figcaption>
+          <div class="fig" id="fig-epsg" tabindex="0" aria-label="Earnings growth chart"></div>
+        </figure>
+        <div class="card">
+          <h3>Earnings vs price, annualised</h3>
+          <p class="sub">When price grows faster than earnings, the market is re-rating upward.</p>
+          <div class="bars" id="cagr"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt" id="breadth">
+    <div class="wrap">
+      <h2 class="sec" id="br-head">Market breadth</h2>
+      <p class="sub" id="br-sub"></p>
+      <div class="grid2">
+        <figure class="card">
+          <figcaption><h3>Stocks above their moving averages</h3><p class="sub">% of constituents above the 200-day and 50-day average</p></figcaption>
+          <div class="fig" id="fig-dma" tabindex="0" aria-label="Moving average breadth chart"></div>
+        </figure>
+        <figure class="card">
+          <figcaption><h3>Trend structure</h3><p class="sub">% making a higher high and higher low (uptrend) vs lower high and lower low (downtrend)</p></figcaption>
+          <div class="fig" id="fig-trend" tabindex="0" aria-label="Trend breadth chart"></div>
+        </figure>
+      </div>
+      <div class="card">
+        <div class="tbl-head">
+          <h3>Constituents</h3>
+          <label class="search"><span class="vh">Search stocks</span><input id="q" type="search" placeholder="Search name, symbol or sector" autocomplete="off"></label>
+          <div class="seg small" id="tf"></div>
+        </div>
+        <div class="scroll tall"><table class="num stock" id="stocks"></table></div>
+        <p class="foot" id="stock-count"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band notes">
+    <div class="wrap cols">
+      <div>
+        <h2 class="sec">How this is calculated</h2>
+        <ul>
+          <li><b>P/E, P/B, dividend yield</b> are NSE's official daily index values. Charts use the last trading day of each week; statistics use every trading day.</li>
+          <li><b>Basis change:</b> from 1 April 2021 NSE calculates index P/E on consolidated earnings instead of standalone. P/E windows and earnings comparisons that span this date are marked <span class="star">*</span> and are not fully like-for-like.</li>
+          <li><b>Moving averages and trends</b> use closing, high and low prices from NSE's daily bhavcopy, adjusted for splits and bonuses. Uptrend: the highest high and lowest low of the last 20 sessions are both above those of the 20 sessions before.</li>
+          <li>Breadth uses today's constituent list for the whole history shown.</li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="sec">Coming next</h2>
+        <ul>
+          <li>Equity valuation meter combining P/E, P/B, bond yield and market cap to GDP.</li>
+          <li>More indices and breadth measures.</li>
+        </ul>
+        <p class="disc">Data: NSE India and NSE Indices. For education only; not investment advice.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

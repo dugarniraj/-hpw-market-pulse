@@ -1,0 +1,38 @@
+{
+  "site_name": "HPW Market Pulse",
+  "history_start": "2014-01-01",
+  "indices": [
+    {
+      "id": "nifty50",
+      "name": "Nifty 50",
+      "nse_name": "Nifty 50",
+      "constituents": "ind_nifty50list.csv"
+    },
+    {
+      "id": "nifty500",
+      "name": "Nifty 500",
+      "nse_name": "Nifty 500",
+      "constituents": "ind_nifty500list.csv"
+    },
+    {
+      "id": "midcap150",
+      "name": "Nifty Midcap 150",
+      "nse_name": "Nifty Midcap 150",
+      "constituents": "ind_niftymidcap150list.csv",
+      "pe_reliable_from": "2021-04-01"
+    },
+    {
+      "id": "smallcap250",
+      "name": "Nifty Smallcap 250",
+      "nse_name": "Nifty Smallcap 250",
+      "constituents": "ind_niftysmallcap250list.csv",
+      "pe_reliable_from": "2021-04-01"
+    }
+  ],
+  "breadth": {
+    "stock_history_days": 460,
+    "dma_long": 200,
+    "dma_short": 50,
+    "swing_window": 20
+  }
+}
