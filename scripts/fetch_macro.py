@@ -21,7 +21,7 @@ START = date(2015, 11, 1)
 
 
 def fetch_fred(sid, path, col):
-    blob = http_get(FRED_URL.format(sid=sid), retries=5, timeout=90)
+    blob = http_get(FRED_URL.format(sid=sid), retries=2, timeout=30)
     if not blob:
         print(f"FRED {sid}: download failed, keeping existing file")
         return
