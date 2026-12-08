@@ -310,12 +310,16 @@ def pct_rank(values, v):
     return 100 * (below + 0.5 * equal) / len(values)
 
 
-def build_meter(idx_rows):
+def rnd(v):
+    return None if v is None else round(v)
+
+
+def build_meter(idx_rows, iid=METER_INDEX, iname="Nifty 50", pe_from=None):
     """Equal-weighted average of four percentiles (each vs its own monthly history since Nov 2015):
     Nifty 50 P/E (spliced across the 2021 basis change), Nifty 50 P/B,
     bond-equity earnings yield ratio (10y G-sec yield / Nifty earnings yield), market cap to GDP.
     0 = cheapest month in the sample, 100 = most expensive."""
-    rows = idx_rows.get(METER_INDEX) or []
+    rows = idx_rows.get(iid) or []
     mcap = [(r["date"], float(r["mcap_cr"])) for r in read_csv("mcap.csv")]
     ylds = {r["date"][:7]: float(r["yield"]) for r in read_csv("gsec_yield.csv")}
     gdp = [(r["date"], float(r["gdp_mn"])) for r in read_csv("gdp_quarterly.csv")]
@@ -323,7 +327,7 @@ def build_meter(idx_rows):
         return None
     dates = [r["date"] for r in rows]
 
-    splice = SPLICE.get(METER_INDEX, {}).get("pe", 1)
+    splice = SPLICE.get(iid, {}).get("pe", 1)
 
     def gdp_ttm(d):
         """Sum of the last four quarters published by date d (results ~2 months after quarter end)."""
@@ -342,40 +346,43 @@ def build_meter(idx_rows):
 
     pts = []
     for d, mc in mcap:
-        r = value_on_or_before(rows, dates, d, "pe")
+        r = value_on_or_before(rows, dates, d, "pb")
         if not r:
             continue
-        pe = r["pe"]
+        pe = r.get("pe") if not pe_from or d >= pe_from else None
         y, ym = yld(d)
         g, _ = gdp_ttm(d)
         if not (y and g and r["pb"]):
             continue
-        pts.append({"date": d, "pe": pe, "pb": r["pb"], "beer": y / (100 / pe), "yield": y, "yield_month": ym,
-                    "mcap_gdp": 100 * (mc * 1e7) / (g * 1e6)})
+        pts.append({"date": d, "pe": pe, "pb": r["pb"], "beer": y / (100 / pe) if pe else None, "yield": y,
+                    "yield_month": ym, "mcap_gdp": 100 * (mc * 1e7) / (g * 1e6)})
     if len(pts) < 24:
         return None
     keys = ["pe", "pb", "beer", "mcap_gdp"]
-    hist = {k: [p[k] for p in pts] for k in keys}
+    hist = {k: [p[k] for p in pts if p[k] is not None] for k in keys}
     for p in pts:
+        have = [k for k in keys if p[k] is not None]
         for k in keys:
-            p[k + "_pct"] = pct_rank(hist[k], p[k])
-        p["score"] = sum(p[k + "_pct"] for k in keys) / 4
+            p[k + "_pct"] = pct_rank(hist[k], p[k]) if p[k] is not None else None
+        p["score"] = sum(p[k + "_pct"] for k in have) / len(have)
     last = pts[-1]
     zone = next(z for lim, z in ZONES if last["score"] < lim)
-    names = {"pe": ("Nifty 50 P/E", "×", 1), "pb": ("Nifty 50 P/B", "×", 2),
-             "beer": ("Bond yield ÷ earnings yield", "×", 2), "mcap_gdp": ("Market cap to GDP", "%", 0)}
+    names = {"pe": (f"{iname} P/E", "×", 1), "pb": (f"{iname} P/B", "×", 2),
+             "beer": ("Bond yield ÷ earnings yield", "×", 2), "mcap_gdp": ("Market cap to GDP (all NSE stocks)", "%", 0)}
+    full_from = next((p["date"] for p in pts if all(p[k] is not None for k in keys)), None)
     comps = []
     for k in keys:
         n, unit, dp = names[k]
         comps.append({"id": k, "name": n, "unit": unit, "value": r2(last[k], dp), "pct": round(last[k + "_pct"]),
-                      "median": r2(median(hist[k]), dp), "min": r2(min(hist[k]), dp), "max": r2(max(hist[k]), dp)})
+                      "median": r2(median(hist[k]), dp), "min": r2(min(hist[k]), dp), "max": r2(max(hist[k]), dp),
+                      "from": next(p["date"] for p in pts if p[k] is not None)})
     def pick(lo, hi, fn, label):
         cand = [p for p in pts if lo <= p["date"] <= hi]
         if not cand:
             return None
         p = fn(cand, key=lambda p: p["score"])
         return {"date": p["date"], "score": int(p["score"] + 0.5), "label": label,
-                **{k: round(p[k + "_pct"]) for k in keys}}
+                **{k: rnd(p[k + "_pct"]) for k in keys}}
     key_points = [x for x in (
         pick("2018-01-01", "2018-12-31", max, "2018 high"),
         pick("2020-02-01", "2020-06-30", min, "COVID low"),
@@ -385,16 +392,16 @@ def build_meter(idx_rows):
         pick("2025-01-01", "2025-06-30", min, "Early 2025 low"),
     ) if x]
     key_points.append({"date": last["date"], "score": int(last["score"] + 0.5), "label": "Now",
-                       **{k: round(last[k + "_pct"]) for k in keys}})
+                       **{k: rnd(last[k + "_pct"]) for k in keys}})
     return {
         "key_points": key_points,
         "date": last["date"], "score": int(last["score"] + 0.5), "zone": zone,
         "zones": [[lim if lim <= 100 else 100, z] for lim, z in ZONES],
         "components": comps, "splice": r2(splice, 3), "yield": last["yield"], "yield_month": last["yield_month"],
-        "from": pts[0]["date"], "months": len(pts),
+        "from": pts[0]["date"], "full_from": full_from, "index": iid, "index_name": iname, "months": len(pts),
         "series": {"date": [p["date"] for p in pts], "score": [r2(p["score"], 1) for p in pts],
-                   **{k: [r2(p[k], 3) for p in pts] for k in keys},
-                   **{k + "_pct": [round(p[k + "_pct"]) for p in pts] for k in keys}},
+                   **{k: [r2(p[k], 3) if p[k] is not None else None for p in pts] for k in keys},
+                   **{k + "_pct": [rnd(p[k + "_pct"]) for p in pts] for k in keys}},
     }
 
 
@@ -660,7 +667,9 @@ def main():
                  **build_index(rows)}
         entry["breadth"] = breadth.get(idx["id"])
         market["indices"].append(entry)
-    market["meter"] = build_meter(idx_rows)
+    market["meters"] = {i["id"]: build_meter(idx_rows, i["id"], i["name"], i.get("pe_reliable_from"))
+                        for i in CONFIG["indices"]}
+    market["meter"] = market["meters"].get(METER_INDEX)
     market["as_of"] = max(i["latest"]["date"] for i in market["indices"])
     market["splice"] = SPLICE
     market["coverage"] = coverage(idx_rows)

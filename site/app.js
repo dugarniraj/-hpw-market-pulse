@@ -180,21 +180,25 @@ function header(h1, dek) {
 /* ------------------------------------------------------------------ indices view */
 const ZFILL = ["#2370cd","#84b9f3","#9aa3b5","#f39a9a","#dc3c3d"];
 function renderMeter() {
-  const M = state.data.meter; if (!M) return;
-  $("#meter").hidden = false;
-  $("#m-head").textContent = `Indian equities score ${M.score} out of 100: ${M.zone.toLowerCase()}`;
-  $("#m-sub").textContent = `Valuation meter on ${fd(M.date)}. It averages where four measures stand against their weekly history since ${fm(M.from)}.`;
+  const M = (state.data.meters || {})[state.idx] || (state.idx === "nifty50" ? state.data.meter : null);
+  $("#meter").hidden = !M; if (!M) return;
+  $("#m-head").textContent = `${M.index_name || "Nifty 50"} valuation meter: ${M.score} out of 100, ${M.zone.toLowerCase()}`;
+  const part = M.full_from && M.full_from !== M.from;
+  $("#m-sub").textContent = `On ${fd(M.date)}. It averages where four measures stand against their weekly history since ${fm(M.from)}.` +
+    (part ? ` Before ${fm(M.full_from)} only P/B and market cap to GDP are used: this index's P/E is not reliable before then.` : "");
+  $("#m-trend").textContent = `Meter trend since ${fm(M.from)}`;
   const lows = [0, ...M.zones.slice(0, -1).map(z => z[0])];
   $("#gauge").innerHTML = `<div class="gnum"><b>${M.score}</b><span>${esc(M.zone)}</span><small>0 cheapest · 100 most expensive</small></div>
     <div class="gbar" role="img" aria-label="Meter ${M.score} of 100, ${esc(M.zone)}">${M.zones.map((z, i) => `<i class="z${i+1}" style="flex:${z[0]-lows[i]}"></i>`).join("")}<span class="pin" style="left:${M.score}%"></span></div>
     <div class="glab">${M.zones.map((z, i) => `<span style="flex:${z[0]-lows[i]}">${esc(z[1])}</span>`).join("")}</div>`;
   const fmtC = c => c.unit === "%" ? `${f(c.value, 0)}%` : `${f(c.value, c.id === "pe" ? 1 : 2)}${c.unit}`;
-  $("#comps").innerHTML = M.components.map(c => `<div class="crow"><div class="nm">${esc(c.name)}<small>Median ${esc(fmtC({...c, value: c.median}))} · range ${esc(fmtC({...c, value: c.min}))}–${esc(fmtC({...c, value: c.max}))}</small></div>
+  $("#comps").innerHTML = M.components.map(c => `<div class="crow"><div class="nm">${esc(c.name)}<small>Median ${esc(fmtC({...c, value: c.median}))} · range ${esc(fmtC({...c, value: c.min}))}–${esc(fmtC({...c, value: c.max}))}${c.from && c.from !== M.from ? ` · since ${fm(c.from)}` : ""}</small></div>
     <div class="vl">${esc(fmtC(c))}</div><div class="pc">${ord(c.pct)} pct</div><div class="pbar" role="img" aria-label="${c.pct}th percentile"><i style="width:${c.pct}%"></i></div></div>`).join("");
   $("#m-ym").textContent = `, latest available month ${fm(M.yield_month)} (${f(M.yield,2)}%)`;
   const S = M.series;
   chart($("#fig-meter"), {x: S.date, yMin: 0, yMax: 100, fmt: v => f(v, 0),
     zones: M.zones.map((z, i) => ({lo: lows[i], hi: z[0], fill: ZFILL[i]})),
+    events: part ? [{x: M.full_from, label: "All four inputs from here", short: "4 inputs"}] : [],
     series: [{name: "Meter", v: S.score.map(v => v == null ? null : Math.floor(v + 0.5)), color: "var(--ink)"}],
     tipExtra: [{name: "P/E pct", v: S.pe_pct, fmt: v => ord(v)}, {name: "P/B pct", v: S.pb_pct, fmt: v => ord(v)},
                {name: "Bond ÷ earnings yield pct", v: S.beer_pct, fmt: v => ord(v)}, {name: "Mcap/GDP pct", v: S.mcap_gdp_pct, fmt: v => ord(v)}],

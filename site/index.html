@@ -41,7 +41,7 @@
           <div class="comps" id="comps"></div>
         </div>
         <figure class="card">
-          <figcaption><h3>Meter trend since Nov 2015</h3><p class="sub">Weekly readings. 0 = cheapest week in the period, 100 = most expensive. Hover or tap for any week.</p></figcaption>
+          <figcaption><h3 id="m-trend">Meter trend</h3><p class="sub">Weekly readings. 0 = cheapest week in the period, 100 = most expensive. Hover or tap for any week.</p></figcaption>
           <div class="fig" id="fig-meter" tabindex="0" aria-label="Valuation meter weekly history chart"></div>
         </figure>
       </div>
@@ -51,11 +51,11 @@
         <div class="scroll"><table class="num" id="kp"></table></div>
       </div>
       <details class="how"><summary>How the meter is built</summary>
-        <p>Four measures are each ranked against their own weekly history since November 2015, and the four percentiles are averaged with equal weight:</p>
+        <p>Each index has its own meter. Four measures are each ranked against their own weekly history since November 2015 (April 2016 for Midcap 150 and Smallcap 250, when NSE's archive starts for them), and the percentiles are averaged with equal weight:</p>
         <ul>
-          <li><b>Nifty 50 P/E</b> and <b>Nifty 50 P/B</b>, restated to NSE's consolidated-earnings basis for the whole period (see the data notes below).</li>
-          <li><b>Bond yield ÷ earnings yield:</b> the 10-year G-sec yield divided by the Nifty earnings yield (1 ÷ P/E). Higher means bonds pay more relative to equities. Yield: monthly average, OECD via FRED<span id="m-ym"></span>.</li>
-          <li><b>Market cap to GDP:</b> total market capitalisation of NSE-listed companies ÷ the latest four quarters of nominal GDP published by that date. This ratio has drifted up as more companies list, so it reads expensive more often than it used to.</li>
+          <li><b>The index's own P/E and P/B</b>, on NSE's consolidated-earnings basis (see the data notes below). Midcap 150 and Smallcap 250 P/E is only usable from 31 Mar 2021, so before that their meter averages the two inputs that do exist: P/B and market cap to GDP.</li>
+          <li><b>Bond yield ÷ earnings yield:</b> the 10-year G-sec yield divided by the index earnings yield (1 ÷ P/E). Higher means bonds pay more relative to equities. Yield: monthly average, OECD via FRED<span id="m-ym"></span>.</li>
+          <li><b>Market cap to GDP:</b> the same for every index, because NSE publishes no free history of each index's market capitalisation: total market capitalisation of NSE-listed companies ÷ the latest four quarters of nominal GDP published by that date. This ratio has drifted up as more companies list, so it reads expensive more often than it used to.</li>
         </ul>
         <p>Zones: below 20 very cheap, 20–40 cheap, 40–60 fair, 60–80 expensive, 80 and above very expensive. Why from Nov 2015: that is where NSE's free public archive of index valuations and market capitalisation begins. Inspired by valuation indices published by Indian fund houses; this is HPW's own calculation.</p>
       </details>
