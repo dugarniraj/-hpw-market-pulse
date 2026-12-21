@@ -1,5 +1,5 @@
 {
- "fetched": "2026-12-18",
+ "fetched": "2026-12-21",
  "rates": {
   "repo": 6.0,
   "sdf": 5.75,
@@ -10,37 +10,37 @@
   "slr": 18.0
  },
  "fx": {
-  "1 USD": 92.3659,
-  "1 EUR": 99.2022,
-  "1 GBP": 118.3457,
-  "100 JPY": 57.41,
-  "1 AED": 25.1474
+  "1 USD": 92.3532,
+  "1 EUR": 98.6689,
+  "1 GBP": 118.0163,
+  "100 JPY": 57.05,
+  "1 AED": 25.1444
  },
  "gsec": [
   {
    "name": "6.20% GS 2029",
    "year": 2029,
-   "yield": 6.8542
+   "yield": 6.8433
   },
   {
    "name": "6.53% GS 2031",
    "year": 2031,
-   "yield": 7.0919
+   "yield": 7.1184
   },
   {
    "name": "6.94% GS 2036",
    "year": 2036,
-   "yield": 7.2358
+   "yield": 7.2289
   },
   {
    "name": "7.06% GS 2041",
    "year": 2041,
-   "yield": 7.3983
+   "yield": 7.3919
   },
   {
    "name": "7.63% GS 2056",
    "year": 2056,
-   "yield": 7.6485
+   "yield": 7.6724
   }
  ],
  "tbills": [
@@ -57,8 +57,8 @@
    "yield": 6.73
   }
  ],
- "gsec_asof": "December 17, 2026",
- "fx_asof": "December 18, 2026",
+ "gsec_asof": "December 18, 2026",
+ "fx_asof": "December 21, 2026",
  "lending": {
   "base_rate": "8.40% - 10.00%",
   "mclr_overnight": "7.85% - 8.20%",
