@@ -1,5 +1,5 @@
 {
- "fetched": "2026-12-24",
+ "fetched": "2026-12-25",
  "rates": {
   "repo": 6.0,
   "sdf": 5.75,
@@ -52,9 +52,9 @@
  "gsec_asof": "December 23, 2026",
  "fx_asof": "December 24, 2026",
  "lending": {
-  "base_rate": "8.40% - 10.00%",
-  "mclr_overnight": "7.85% - 8.20%",
+  "base_rate": "8.40% - 10.20%",
+  "mclr_overnight": "7.95% - 8.20%",
   "savings": "2.50%",
-  "term_deposit_1y_plus": "6.00% - 6.80%"
+  "term_deposit_1y_plus": "6.00% - 7.15%"
  }
 }
