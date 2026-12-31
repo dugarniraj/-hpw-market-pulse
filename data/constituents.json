@@ -973,6 +973,11 @@
    "industry": "Consumer Services"
   },
   {
+   "symbol": "DHOOTTRANS",
+   "name": "Dhoot Transmission Ltd.",
+   "industry": "Automobile and Auto Components"
+  },
+  {
    "symbol": "DIVISLAB",
    "name": "Divi's Laboratories Ltd.",
    "industry": "Healthcare"
@@ -1256,11 +1261,6 @@
    "symbol": "HDFCLIFE",
    "name": "HDFC Life Insurance Company Ltd.",
    "industry": "Financial Services"
-  },
-  {
-   "symbol": "HEGAM",
-   "name": "HEG Advanced Materials Ltd.",
-   "industry": "Capital Goods"
   },
   {
    "symbol": "HFCL",
@@ -3902,6 +3902,11 @@
    "industry": "Consumer Services"
   },
   {
+   "symbol": "DHOOTTRANS",
+   "name": "Dhoot Transmission Ltd.",
+   "industry": "Automobile and Auto Components"
+  },
+  {
    "symbol": "LALPATHLAB",
    "name": "Dr. Lal Path Labs Ltd.",
    "industry": "Healthcare"
@@ -4029,11 +4034,6 @@
   {
    "symbol": "HBLENGINE",
    "name": "HBL Engineering Ltd.",
-   "industry": "Capital Goods"
-  },
-  {
-   "symbol": "HEGAM",
-   "name": "HEG Advanced Materials Ltd.",
    "industry": "Capital Goods"
   },
   {
